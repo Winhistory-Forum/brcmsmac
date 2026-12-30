@@ -1,0 +1,45 @@
+Subject: [PATCH] brcmsmac: report the tries of a lost A-MPDU frame to the rate
+ control
+
+When a frame of an aggregate ran out of retries, the driver cleared its
+status with ieee80211_tx_info_clear_status() before handing it back. The
+report then had 0 tries in every rate, and no IEEE80211_TX_STAT_AMPDU.
+minstrel_ht_tx_status() skips a report for either reason, so the rate
+control never heard of a lost frame: when the connection got worse, it
+stayed at the fastest rate and went on losing frames.
+
+Fill in the rates as for a frame that arrived, clear only the rest of
+the status, and set the flag.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ brcmsmac/ampdu.c | 14 +++++++++++---
+ 1 file changed, 11 insertions(+), 3 deletions(-)
+
+diff --git a/drivers/net/wireless/broadcom/brcm80211/brcmsmac/ampdu.c b/drivers/net/wireless/broadcom/brcm80211/brcmsmac/ampdu.c
+index fc7a5dd..c0a2c59 100644
+--- a/drivers/net/wireless/broadcom/brcm80211/brcmsmac/ampdu.c
++++ b/drivers/net/wireless/broadcom/brcm80211/brcmsmac/ampdu.c
+@@ -958,11 +958,19 @@ brcms_c_ampdu_dotxstatus_complete(struct ampdu_info *ampdu, struct scb *scb,
+ 				 */
+ 				WARN_ONCE(ret, "queue %d out of txds\n", queue);
+ 			} else {
+-				/* Retry timeout */
+-				ieee80211_tx_info_clear_status(tx_info);
++				/*
++				 * Retry timeout. The tries that
++				 * brcms_c_ampdu_add_frame() counted are kept,
++				 * and the report says that it has a result.
++				 * Otherwise the rate control skips it and
++				 * never hears of a lost frame.
++				 */
++				brcms_c_ampdu_rate_status(wlc, tx_info, txs,
++							  mcs);
++				memset_after(&tx_info->status, 0, rates);
+ 				tx_info->status.ampdu_ack_len = 0;
+ 				tx_info->status.ampdu_len = 1;
+-				tx_info->flags |=
++				tx_info->flags |= IEEE80211_TX_STAT_AMPDU |
+ 				    IEEE80211_TX_STAT_AMPDU_NO_BACK;
+ 				skb_pull(p, D11_PHY_HDR_LEN);
+ 				skb_pull(p, D11_TXH_LEN);
