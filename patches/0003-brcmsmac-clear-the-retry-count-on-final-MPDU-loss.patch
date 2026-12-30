@@ -1,0 +1,27 @@
+Subject: [PATCH 3/3] brcmsmac: clear the retry count on final MPDU loss
+
+The retry counter is indexed by sequence number modulo the size of the
+Block Ack window, independently for each TID. Acknowledging an MPDU
+clears its counter. A final failure also releases the MPDU, but can leave
+an exhausted counter for a later sequence using the same index.
+
+Clear the counter before handing the failed MPDU back. Leave the per-skb
+rate counts intact for rate control. The retry limit itself is unchanged.
+
+Base: Winhistory-Forum/brcmsmac eb9b85932a4ca12e5c5fd1f301a1d8ce088194cc
+Tested with mocked completions, not on radio hardware.
+
+diff --git a/drivers/net/wireless/broadcom/brcm80211/brcmsmac/ampdu.c b/drivers/net/wireless/broadcom/brcm80211/brcmsmac/ampdu.c
+index c0a2c59..8a3d1c5 100644
+--- a/drivers/net/wireless/broadcom/brcm80211/brcmsmac/ampdu.c
++++ b/drivers/net/wireless/broadcom/brcm80211/brcmsmac/ampdu.c
+@@ -958,6 +958,9 @@ brcms_c_ampdu_dotxstatus_complete(struct ampdu_info *ampdu, struct scb *scb,
+ 				 */
+ 				WARN_ONCE(ret, "queue %d out of txds\n", queue);
+ 			} else {
++				/* A new MPDU may reuse this sequence slot. */
++				ini->txretry[index] = 0;
++
+ 				/*
+ 				 * Retry timeout. The tries that
+ 				 * brcms_c_ampdu_add_frame() counted are kept,
