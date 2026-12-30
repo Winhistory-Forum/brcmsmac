@@ -1,6 +1,6 @@
 # brcmsmac, with a fix for lost frames
 
-Linux's Wi-Fi driver `brcmsmac` for Broadcom's BCM4313, BCM43224 and BCM43225, from Linux 7.3.4, with two bugs fixed. It installs with
+Linux's Wi-Fi driver `brcmsmac` for Broadcom's BCM4313, BCM43224 and BCM43225, from Linux 7.3.4, with three bugs fixed. It installs with
 DKMS in place of the kernel's own `brcmsmac`.
 
 Without the fix, the driver never tells the kernel's rate control that a frame was lost. When the connection gets worse, it stays at
@@ -85,10 +85,15 @@ After a restart the kernel's own driver is back.
    report. Now the tries are kept and the flag is set.
 2. **Default priorities go to the right queues** (`brcmsmac/main.c`). The defaults for voice, video, best effort and background were
    handed over in the wrong order. The kernel normally sets them again right after, and no difference was measured.
+3. **Each frame gets its own retries** (`brcmsmac/ampdu.c`). The driver reuses the same retry counter every 64 sequence numbers
+   within a traffic identifier (TID). It now clears the counter when it gives up on a frame, so the next frame using that slot
+   can still be retried.
 
 Nothing else in the driver is changed. The first commit is Linux's source as it is, so `git log -p -- brcmsmac` shows every change.
 
 ### Measured
+
+These measurements predate the third fix. Its retry logic was tested with simulated transmit results.
 
 On an Eee PC 1015PEM (BCM4313, PCI ID `14e4:4727`), Debian 13 with kernel 7.3.4, sending UDP as fast as it goes. From second 2 on, a test build
 of each driver treated every frame faster than MCS 2 as not received. Each driver ran twice, taking turns.
@@ -109,12 +114,13 @@ With a good connection both sent 36 to 41 Mbit/s.
 ## Other kernels
 
 The driver uses the kernel's internal Wi-Fi interface, which changes between kernel series, so this source is only for 7.3. For another
-series, put the two fixes into that kernel's own source:
+series, put the three fixes into that kernel's own source:
 
 ```sh
 cd linux
 patch -p1 < .../patches/0001-*.patch
 patch -p1 < .../patches/0002-*.patch
+patch -p1 < .../patches/0003-*.patch
 ```
 
 If they apply and it builds, a pull request with that series is welcome.
