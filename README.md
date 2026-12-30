@@ -69,11 +69,29 @@ cat /sys/module/brcmsmac/taint   # should contain an O; empty means the kernel's
 `iw dev` names your Wi-Fi interface, and `iw dev NAME link` shows the current speed: with this driver, `tx bitrate` goes down when
 the connection gets worse.
 
+## Update
+
+`dkms status brcmsmac` shows the version you have. To go from 7.3.4.1 to the newest one, in the folder you cloned:
+
+```sh
+git pull
+sudo dkms remove brcmsmac/7.3.4.1 --all
+sudo rm -r /usr/src/brcmsmac-7.3.4.1
+sudo dkms install .
+```
+
+Then restart, or load it at once as above.
+
+| Version | What is new |
+|---|---|
+| 7.3.4.2 | each frame gets its own retries (fix 3), by [@crazycusti](https://github.com/crazycusti) |
+| 7.3.4.1 | the first version, with fixes 1 and 2 |
+
 ## Remove
 
 ```sh
-sudo dkms remove brcmsmac/7.3.4.1 --all
-sudo rm -r /usr/src/brcmsmac-7.3.4.1
+sudo dkms remove brcmsmac/7.3.4.2 --all
+sudo rm -r /usr/src/brcmsmac-7.3.4.2
 ```
 
 After a restart the kernel's own driver is back.
@@ -93,9 +111,7 @@ Nothing else in the driver is changed. The first commit is Linux's source as it 
 
 ### Measured
 
-These measurements predate the third fix. Its retry logic was tested with simulated transmit results.
-
-On an Eee PC 1015PEM (BCM4313, PCI ID `14e4:4727`), Debian 13 with kernel 7.3.4, sending UDP as fast as it goes. From second 2 on, a test build
+**Lost frames count (fix 1).** On an Eee PC 1015PEM (BCM4313, PCI ID `14e4:4727`), Debian 13 with kernel 7.3.4, sending UDP as fast as it goes. From second 2 on, a test build
 of each driver treated every frame faster than MCS 2 as not received. Each driver ran twice, taking turns.
 
 | | Speed it chose | Frames lost |
@@ -105,9 +121,18 @@ of each driver treated every frame faster than MCS 2 as not received. Each drive
 
 With a good connection both sent 36 to 41 Mbit/s.
 
+**Each frame gets its own retries (fix 3).** On the same computer, connected to a phone's hotspot. Test builds with fixes 1 and 2, without and with fix 3,
+first treated every try as not received for 0.4 seconds, which uses up the retries of many frames. Then, for 1.3 seconds, only the first try of each
+frame was treated so. A driver that tries again loses nothing then.
+
+| | Lost in round 1 | Lost in round 2 |
+|---|---|---|
+| Without fix 3 | 363 of 709 frames | 486 of 959 |
+| With fix 3 | 1 of 836 | 0 of 1002 |
+
 ### Not tested
 
-- The loss above was simulated in the driver. A really weak signal was not tried.
+- The losses above were simulated in the driver. A really weak signal was not tried.
 - Only that one computer, with a BCM4313. The BCM43224 and BCM43225 use the same code for this, but nobody has tried them yet. If you
   do, please [open an issue](https://github.com/winhistory/brcmsmac/issues) and say how it went.
 
