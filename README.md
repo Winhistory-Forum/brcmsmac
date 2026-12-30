@@ -42,7 +42,7 @@ lspci -nnk | grep -iA3 network
 ## Install
 
 ```sh
-git clone https://github.com/Winhistory-Forum/brcmsmac.git
+git clone https://github.com/winhistory/brcmsmac.git
 cd brcmsmac
 sudo dkms install .
 ```
@@ -104,7 +104,7 @@ With a good connection both sent 36 to 41 Mbit/s.
 
 - The loss above was simulated in the driver. A really weak signal was not tried.
 - Only that one computer, with a BCM4313. The BCM43224 and BCM43225 use the same code for this, but nobody has tried them yet. If you
-  do, please [open an issue](https://github.com/Winhistory-Forum/brcmsmac/issues) and say how it went.
+  do, please [open an issue](https://github.com/winhistory/brcmsmac/issues) and say how it went.
 
 ## Other kernels
 
