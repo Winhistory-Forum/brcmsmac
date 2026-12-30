@@ -958,11 +958,19 @@ brcms_c_ampdu_dotxstatus_complete(struct ampdu_info *ampdu, struct scb *scb,
 				 */
 				WARN_ONCE(ret, "queue %d out of txds\n", queue);
 			} else {
-				/* Retry timeout */
-				ieee80211_tx_info_clear_status(tx_info);
+				/*
+				 * Retry timeout. The tries that
+				 * brcms_c_ampdu_add_frame() counted are kept,
+				 * and the report says that it has a result.
+				 * Otherwise the rate control skips it and
+				 * never hears of a lost frame.
+				 */
+				brcms_c_ampdu_rate_status(wlc, tx_info, txs,
+							  mcs);
+				memset_after(&tx_info->status, 0, rates);
 				tx_info->status.ampdu_ack_len = 0;
 				tx_info->status.ampdu_len = 1;
-				tx_info->flags |=
+				tx_info->flags |= IEEE80211_TX_STAT_AMPDU |
 				    IEEE80211_TX_STAT_AMPDU_NO_BACK;
 				skb_pull(p, D11_PHY_HDR_LEN);
 				skb_pull(p, D11_TXH_LEN);
