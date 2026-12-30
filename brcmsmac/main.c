@@ -4073,6 +4073,14 @@ static void brcms_c_edcf_setparams(struct brcms_c_info *wlc, bool suspend)
 		 {EDCF_AC_VI_ACI_STA, EDCF_AC_VI_ECW_STA, EDCF_AC_VI_TXOP_STA},
 		 {EDCF_AC_VO_ACI_STA, EDCF_AC_VO_ECW_STA, EDCF_AC_VO_TXOP_STA}
 	}; /* ucode needs these parameters during its initialization */
+	/*
+	 * brcms_c_wme_setparams() takes mac80211's numbers (VO is
+	 * 0), not those of the standard in the table above (BE is 0).
+	 */
+	static const u8 aci_to_ac[] = {
+		IEEE80211_AC_BE, IEEE80211_AC_BK,
+		IEEE80211_AC_VI, IEEE80211_AC_VO
+	};
 	const struct edcf_acparam *edcf_acp = &default_edcf_acparams[0];
 
 	for (i_ac = 0; i_ac < IEEE80211_NUM_ACS; i_ac++, edcf_acp++) {
@@ -4088,7 +4096,7 @@ static void brcms_c_edcf_setparams(struct brcms_c_info *wlc, bool suspend)
 		/* CWmax = 2^(ECWmax) - 1 */
 		txq_pars.cw_max = EDCF_ECW2CW((edcf_acp->ECW & EDCF_ECWMAX_MASK)
 					    >> EDCF_ECWMAX_SHIFT);
-		brcms_c_wme_setparams(wlc, aci, &txq_pars, suspend);
+		brcms_c_wme_setparams(wlc, aci_to_ac[aci], &txq_pars, suspend);
 	}
 
 	if (suspend) {
